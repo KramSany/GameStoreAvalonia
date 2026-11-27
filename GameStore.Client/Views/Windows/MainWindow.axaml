@@ -1,51 +1,46 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:windowViewModel="clr-namespace:GameStore.Client.ViewModels.WindowViewModel"
-        xmlns:pages="clr-namespace:GameStore.Client.ViewModels.PageViewModel"
-        xmlns:views="clr-namespace:GameStore.Client.Views.Pages"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        xmlns:vm="clr-namespace:GameStore.Client.ViewModels"
         x:Class="GameStore.Client.Views.Windows.MainWindow"
-        x:DataType="windowViewModel:MainWindowViewModel"
+        x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="GameStore.Client"
-        Width="900" Height="600"
+        Title="GameStore"
+        Width="1100" Height="720"
+        MinWidth="900" MinHeight="600"
+        Background="{StaticResource AppBackground}"
         WindowStartupLocation="CenterScreen">
 
-    <Design.DataContext>
-        <windowViewModel:MainWindowViewModel/>
-    </Design.DataContext>
-    
-    <Grid ColumnDefinitions="140, *" Background="#171a21">
-        
-        <StackPanel Grid.Column="0" Spacing="10" Margin="10,15,10,0">
-            
-            <Button Content="Магазин" 
-                    Command="{Binding OpenStorePageCommand}" 
-                    HorizontalAlignment="Stretch" 
-                    HorizontalContentAlignment="Center"
-                    Padding="0,10"/>
-            
-            <Button Content="Пользователи" 
-                    Command="{Binding OpenUserPageCommand}" 
-                    HorizontalAlignment="Stretch" 
-                    HorizontalContentAlignment="Center"
-                    Padding="0,10"/>
+    <Grid ColumnDefinitions="210,*" RowDefinitions="Auto,*">
+
+        <Border Grid.Row="0" Grid.ColumnSpan="2"
+                Background="{StaticResource Surface}"
+                BorderBrush="{StaticResource SurfaceBorder}"
+                BorderThickness="0,0,0,1"
+                Padding="18,12">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="GameStore"
+                           FontSize="20"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource Accent}"
+                           VerticalAlignment="Center"/>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="{Binding UserCaption}"
+                               Classes="muted"
+                               VerticalAlignment="Center"/>
+                    <Button Content="Аккаунт" Command="{Binding OpenUserCommand}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="1" Grid.Column="0" Margin="12" Spacing="6">
+            <Button Classes="nav" Content="Магазин" Command="{Binding OpenStoreCommand}"/>
+            <Button Classes="nav" Content="Мои заказы" Command="{Binding OpenOrdersCommand}"/>
+            <Button Classes="nav" Content="Аккаунт" Command="{Binding OpenUserCommand}"/>
         </StackPanel>
 
-        <ContentControl Grid.Column="1" 
-                        Margin="20"
-                        Content="{Binding SelectedPageViewModel}">
-            <ContentControl.DataTemplates>
-                <DataTemplate DataType="pages:StorePageViewModel">
-                    <views:StorePageView />
-                </DataTemplate>
-                <DataTemplate DataType="pages:UserPageViewModel">
-                    <views:UserPageView />
-                </DataTemplate>
-            </ContentControl.DataTemplates>
-        </ContentControl>
-        
+        <ContentControl Grid.Row="1" Grid.Column="1"
+                        Margin="12"
+                        Content="{Binding Navigation.CurrentPage}"/>
     </Grid>
 </Window>

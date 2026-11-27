@@ -1,0 +1,1153 @@
+﻿
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\Program.cs =====
+
+using Microsoft.EntityFrameworkCore;
+using GameStore.API.Data;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddDbContext<GameStoreContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddOpenApi();
+builder.Services.AddControllers();
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<GameStoreContext>();
+    dbContext.Database.EnsureCreated();
+}
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.MapControllers();
+
+
+app.UseHttpsRedirection();
+
+app.Run();
+
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\Controllers\GameController.cs =====
+
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using GameStore.API.Models;
+using GameStore.API.Data;
+using GameStore.API.DTOs;
+
+namespace GameStore.API.Controllers;
+
+[Route("/api/v1/[controller]")]
+[ApiController]
+public class GameController : ControllerBase
+{
+    private readonly GameStoreContext _context;
+    
+    public GameController(GameStoreContext context)
+    {
+        _context = context;
+    }
+    
+    // get: api/Game
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<GameDto>>> GetGames()
+    {
+        var result = await _context.Games
+            .Select(x => new GameDto
+            {
+                Id = x.Id,
+                Name = x.Name,
+                Genre = x.Genre,
+                Price = x.Price
+            }).AsNoTracking().ToListAsync();
+        return Ok(result);
+    }
+    
+    // get: api/Games/id
+    [HttpGet("{id}")]
+    public async Task<ActionResult<GameDetailsDto>> GetGame([FromRoute] int id)
+    {
+        var game = await _context.Games
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (game == null)
+        {
+            return NotFound(new {message = "Game not found."});
+        }
+
+        var gamedetaiksDto = new GameDetailsDto()
+        {
+            Id = game.Id,
+            Name = game.Name,
+            Genre = game.Genre,
+            Description = game.Description,
+            Price = game.Price
+        };
+        
+        return Ok(gamedetaiksDto);
+    }
+    
+    // post: api/Game/
+    [HttpPost]
+    public async Task<ActionResult<GameDetailsDto>> PostGame(CreateUpdateGameDto dto)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+        
+        var game = new Game
+        {
+            Name = dto.Name,
+            Description = dto.Description,
+            Genre = dto.Genre,
+            Price = dto.Price
+        };
+        _context.Games.Add(game);
+        await _context.SaveChangesAsync();
+
+        var createdGameDto = new GameDetailsDto
+        {
+            Id = game.Id,
+            Name = game.Name,
+            Genre = game.Genre,
+            Description = game.Description,
+            Price = game.Price
+        };
+        
+        return CreatedAtAction(nameof(GetGame), new { game.Id }, createdGameDto);
+    }
+    
+    // put: api/Games/id
+    [HttpPut("{id}")]
+    public async Task<IActionResult> PutGame([FromRoute] int id, CreateUpdateGameDto dto)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+        
+        var game = await _context.Games.FindAsync(id);
+
+        if (game == null)
+        {
+            return NotFound(new { message =  $"Game with ID {id} not found." });
+        }
+        
+        game.Name = dto.Name;
+        game.Description = dto.Description;
+        game.Genre = dto.Genre;
+        game.Price = dto.Price;
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (!_context.Games.Any(x => x.Id == id)) return NotFound();
+            throw;
+        }
+        
+        return NoContent();
+    }
+    
+    // delete: api/Games/id
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteGame([FromRoute] int id)
+    {
+        var game = await _context.Games.FindAsync(id);
+        if (game == null)
+        {
+            return NotFound(new { message = $"Game with id - {id} not found foe delete" });
+        }
+        
+        _context.Games.Remove(game);
+        await _context.SaveChangesAsync();
+        
+        return NoContent();
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\Controllers\UserController.cs =====
+
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using GameStore.API.Models;
+using GameStore.API.Data;
+using GameStore.API.DTOs;
+namespace GameStore.API.Controllers;
+
+[Route("api/v1/[controller]")]
+[ApiController]
+public class UserController : ControllerBase
+{
+    private readonly GameStoreContext _context;
+    
+    public UserController(GameStoreContext context)
+    {
+        _context = context;
+    }
+    
+    // get: api/User
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<UserDto>>> GetUsers()
+    {
+        var query = _context.Users.AsNoTracking();
+
+        var users = await query
+            .Select(x => new UserDto
+            {
+                Id = x.Id,
+                Username = x.Username,
+            }).ToListAsync();
+        return Ok(users);
+    }
+    
+    // api/User/id
+    [HttpGet("{id}")]
+    public async Task<ActionResult<UserDto>> GetUser([FromRoute] int id)
+    {
+        var user = await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id);
+
+        
+        if (user == null)
+        {
+            return NotFound(new { message = "User not found" });
+        }
+
+        var userDto = new UserDto()
+        {
+            Id = user.Id,
+            Username = user.Username,
+        };
+        
+        return Ok(userDto);
+    }
+    
+    // post: api/User/
+    [HttpPost]
+    public async Task<ActionResult<UserDto>> PostUser(UserDto dto)
+    {
+        var user = new User
+        {
+            Username = dto.Username,
+        };
+        _context.Users.Add(user);
+        await _context.SaveChangesAsync();
+
+        var createdUserDto = new UserDto()
+        {
+            Id = user.Id,
+            Username = user.Username,
+        };
+        
+        return CreatedAtAction(nameof(GetUser), new { user.Id }, createdUserDto);
+    }
+    
+    // put: api/User/id
+    [HttpPut("{id}")]
+    public async Task<IActionResult> PutUser([FromRoute] int id, UserDto dto)
+    {
+        var user = await _context.Users.FindAsync(id); 
+
+        if (user == null)
+        {
+            return NotFound(new { message =  $"User with ID {id} not found." });
+        }
+        
+        user.Username = dto.Username;
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (!_context.Users.Any(x => x.Id == id)) return NotFound();
+            throw;
+        }
+        
+        return NoContent();
+    }
+    
+    // delete: api/User/id
+    [HttpDelete("{Id}")]
+    public async Task<IActionResult> DeleteUser([FromRoute] int Id)
+    {
+        var user = await _context.Users.FindAsync(Id);
+        if (user == null)
+        {
+            return NotFound(new { message = $"User with id - {Id} not found foe delete" });
+        }
+        
+        _context.Users.Remove(user);
+        await _context.SaveChangesAsync();
+        
+        return NoContent();
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\Data\GameStoreContext.cs =====
+
+using GameStore.API.Models;
+using Microsoft.EntityFrameworkCore;
+namespace GameStore.API.Data;
+
+
+public class GameStoreContext : DbContext
+{
+    public GameStoreContext(DbContextOptions<GameStoreContext> options)
+        : base(options)
+    {
+        // Database.Migrate();
+    }
+    
+    
+    public DbSet<Game> Games { get; set; }
+    public DbSet<User> Users { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\DTOs\CreateUpdateGameDto.cs =====
+
+namespace GameStore.API.DTOs;
+using System.ComponentModel.DataAnnotations;
+
+public class CreateUpdateGameDto
+{
+    [Required]
+    [MaxLength(100)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(50)]
+    public string Genre { get; set; } = string.Empty;
+
+    [MaxLength(1000)]
+    public string? Description { get; set; }
+
+    [Range(0, 100000)]
+    public decimal Price { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\DTOs\GameDetailsDto.cs =====
+
+namespace GameStore.API.DTOs;
+
+public class GameDetailsDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Genre { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public decimal Price { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\DTOs\GameDto.cs =====
+
+namespace GameStore.API.DTOs;
+
+public class GameDto
+{
+    public int Id { get; set; }
+    
+    public string Name { get; set; } =  string.Empty;
+    
+    public string Genre { get; set; } = String.Empty;
+    
+    public decimal Price { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\DTOs\UserDto.cs =====
+
+namespace GameStore.API.DTOs;
+
+public class UserDto
+{
+    public int Id { get; set; }
+    
+    public string Username { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\Migrations\20260730074317_InitialCreate.cs =====
+
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace GameStore.API.Migrations
+{
+    /// <inheritdoc />
+    public partial class InitialCreate : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.CreateTable(
+                name: "Games",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
+                    Genre = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
+                    Description = table.Column<string>(type: "TEXT", maxLength: 50, nullable: true),
+                    Price = table.Column<decimal>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Games", x => x.Id);
+                });
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropTable(
+                name: "Games");
+        }
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\Migrations\20260730074317_InitialCreate.Designer.cs =====
+
+// <auto-generated />
+using GameStore.API.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+#nullable disable
+
+namespace GameStore.API.Migrations
+{
+    [DbContext(typeof(GameStoreContext))]
+    [Migration("20260730074317_InitialCreate")]
+    partial class InitialCreate
+    {
+        /// <inheritdoc />
+        protected override void BuildTargetModel(ModelBuilder modelBuilder)
+        {
+#pragma warning disable 612, 618
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.10");
+
+            modelBuilder.Entity("GameStore.API.Models.Game", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Genre")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Games");
+                });
+#pragma warning restore 612, 618
+        }
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\Migrations\GameStoreContextModelSnapshot.cs =====
+
+// <auto-generated />
+using GameStore.API.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+#nullable disable
+
+namespace GameStore.API.Migrations
+{
+    [DbContext(typeof(GameStoreContext))]
+    partial class GameStoreContextModelSnapshot : ModelSnapshot
+    {
+        protected override void BuildModel(ModelBuilder modelBuilder)
+        {
+#pragma warning disable 612, 618
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.10");
+
+            modelBuilder.Entity("GameStore.API.Models.Game", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Genre")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Games");
+                });
+
+            modelBuilder.Entity("GameStore.API.Models.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Password")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Users");
+                });
+#pragma warning restore 612, 618
+        }
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\Models\Game.cs =====
+
+using System.ComponentModel.DataAnnotations;
+
+namespace GameStore.API.Models;
+
+public class Game
+{
+    public int Id { get; set; }
+    
+    [Required]
+    [StringLength(50)]
+    public string Name { get; set; } =  string.Empty;
+    
+    [Required]
+    [StringLength(50)]
+    public string Genre { get; set; } = String.Empty;
+    
+    [StringLength(50)]
+    public string? Description { get; set; } 
+    
+    public decimal Price { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\Models\User.cs =====
+
+using System.ComponentModel.DataAnnotations;
+
+namespace GameStore.API.Models;
+
+public class User
+{
+    public int Id { get; set; }
+    
+    [Required]
+    [StringLength(50)]
+    public string Username { get; set; }
+    
+    [Required]
+    [StringLength(50)]
+    public string Password { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\obj\Debug\net10.0\.NETCoreApp,Version=v10.0.AssemblyAttributes.cs =====
+
+// <autogenerated />
+using System;
+using System.Reflection;
+[assembly: global::System.Runtime.Versioning.TargetFrameworkAttribute(".NETCoreApp,Version=v10.0", FrameworkDisplayName = ".NET 10.0")]
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\obj\Debug\net10.0\GameStore.API.AssemblyInfo.cs =====
+
+//------------------------------------------------------------------------------
+// <auto-generated>
+//     This code was generated by a tool.
+//
+//     Changes to this file may cause incorrect behavior and will be lost if
+//     the code is regenerated.
+// </auto-generated>
+//------------------------------------------------------------------------------
+
+using System;
+using System.Reflection;
+
+[assembly: System.Reflection.AssemblyCompanyAttribute("GameStore.API")]
+[assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
+[assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+869bc6f3d272f99d3011345e60385fa0a7811b3e")]
+[assembly: System.Reflection.AssemblyProductAttribute("GameStore.API")]
+[assembly: System.Reflection.AssemblyTitleAttribute("GameStore.API")]
+[assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
+
+// Generated by the MSBuild WriteCodeFragment class.
+
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\obj\Debug\net10.0\GameStore.API.GlobalUsings.g.cs =====
+
+// <auto-generated/>
+global using Microsoft.AspNetCore.Builder;
+global using Microsoft.AspNetCore.Hosting;
+global using Microsoft.AspNetCore.Http;
+global using Microsoft.AspNetCore.Routing;
+global using Microsoft.Extensions.Configuration;
+global using Microsoft.Extensions.DependencyInjection;
+global using Microsoft.Extensions.Hosting;
+global using Microsoft.Extensions.Logging;
+global using System;
+global using System.Collections.Generic;
+global using System.IO;
+global using System.Linq;
+global using System.Net.Http;
+global using System.Net.Http.Json;
+global using System.Threading;
+global using System.Threading.Tasks;
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.API\obj\Debug\net10.0\GameStore.API.MvcApplicationPartsAssemblyInfo.cs =====
+
+//------------------------------------------------------------------------------
+// <auto-generated>
+//     This code was generated by a tool.
+//
+//     Changes to this file may cause incorrect behavior and will be lost if
+//     the code is regenerated.
+// </auto-generated>
+//------------------------------------------------------------------------------
+
+using System;
+using System.Reflection;
+
+[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute("Microsoft.AspNetCore.OpenApi")]
+
+// Generated by the MSBuild WriteCodeFragment class.
+
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\App.axaml.cs =====
+
+using System;
+using System.Formats.Asn1;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Data.Core;
+using Avalonia.Data.Core.Plugins;
+using System.Linq;
+using System.Net.Http;
+using Avalonia.Markup.Xaml;
+using GameStore.Client.Service;
+using GameStore.Client.ViewModels;
+using GameStore.Client.Views;
+using Microsoft.Extensions.DependencyInjection;
+using MainWindow = GameStore.Client.Views.Windows.MainWindow;
+using MainWindowViewModel = GameStore.Client.ViewModels.WindowViewModel.MainWindowViewModel;
+using GameStore.Client.ViewModels;
+using GameStore.Client.ViewModels.PageViewModel;
+namespace GameStore.Client;
+
+public partial class App : Application
+{
+
+    public static IServiceProvider ServiceProvider { get; private set; } = null!;
+    
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        var serviceCollection = new ServiceCollection();
+        
+        serviceCollection.AddSingleton(sp => new HttpClient 
+        { 
+            BaseAddress = new Uri("https://localhost:7183/api/v1/") 
+        });
+        
+        serviceCollection.AddSingleton<GameApiService>();
+        serviceCollection.AddSingleton<UserApiService>();
+        
+        serviceCollection.AddTransient<MainWindowViewModel>();
+        serviceCollection.AddTransient<StorePageViewModel>();
+        serviceCollection.AddTransient<UserPageViewModel>();
+        
+        ServiceProvider = serviceCollection.BuildServiceProvider();
+        
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            
+            var mainWindowViewModel = ServiceProvider.GetRequiredService<MainWindowViewModel>();
+            
+            desktop.MainWindow = new MainWindow
+            {
+                DataContext = mainWindowViewModel
+            };
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\Program.cs =====
+
+using Avalonia;
+using System;
+
+namespace GameStore.Client;
+
+sealed class Program
+{
+    // Initialization code. Don't use any Avalonia, third-party APIs or any
+    // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
+    // yet and stuff might break.
+    [STAThread]
+    public static void Main(string[] args) => BuildAvaloniaApp()
+        .StartWithClassicDesktopLifetime(args);
+
+    // Avalonia configuration, don't remove; also used by visual designer.
+    public static AppBuilder BuildAvaloniaApp()
+        => AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+#if DEBUG
+            .WithDeveloperTools()
+#endif
+            .WithInterFont()
+            .LogToTrace();
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\ViewLocator.cs =====
+
+using System;
+using System.Diagnostics.CodeAnalysis;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using GameStore.Client.ViewModels;
+
+namespace GameStore.Client;
+
+/// <summary>
+/// Given a view model, returns the corresponding view if possible.
+/// </summary>
+[RequiresUnreferencedCode(
+    "Default implementation of ViewLocator involves reflection which may be trimmed away.",
+    Url = "https://docs.avaloniaui.net/docs/concepts/view-locator")]
+public class ViewLocator : IDataTemplate
+{
+    public Control? Build(object? param)
+    {
+        if (param is null)
+            return null;
+
+        var name = param.GetType().FullName!.Replace("ViewModel", "View", StringComparison.Ordinal);
+        var type = Type.GetType(name);
+
+        if (type != null)
+        {
+            return (Control)Activator.CreateInstance(type)!;
+        }
+
+        return new TextBlock { Text = "Not Found: " + name };
+    }
+
+    public bool Match(object? data)
+    {
+        return data is ViewModelBase;
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\DTOs\GameDetailsDto.cs =====
+
+namespace GameStore.Client.DTOs;
+
+public class GameDetailsDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Genre { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public decimal Price { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\DTOs\GameDto.cs =====
+
+namespace GameStore.Client.DTOs;
+
+public class GameDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Genre { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\DTOs\UserDto.cs =====
+
+namespace GameStore.Client.DTOs;
+
+public class UserDto
+{
+    public int Id { get; set; }
+    
+    public string Username { get; set; }
+    
+    public string Password { get; set; }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\obj\Debug\net10.0\.NETCoreApp,Version=v10.0.AssemblyAttributes.cs =====
+
+// <autogenerated />
+using System;
+using System.Reflection;
+[assembly: global::System.Runtime.Versioning.TargetFrameworkAttribute(".NETCoreApp,Version=v10.0", FrameworkDisplayName = ".NET 10.0")]
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\obj\Debug\net10.0\GameStore.Client.AssemblyInfo.cs =====
+
+//------------------------------------------------------------------------------
+// <auto-generated>
+//     This code was generated by a tool.
+//
+//     Changes to this file may cause incorrect behavior and will be lost if
+//     the code is regenerated.
+// </auto-generated>
+//------------------------------------------------------------------------------
+
+using System;
+using System.Reflection;
+
+[assembly: System.Reflection.AssemblyCompanyAttribute("GameStore.Client")]
+[assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
+[assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+869bc6f3d272f99d3011345e60385fa0a7811b3e")]
+[assembly: System.Reflection.AssemblyProductAttribute("GameStore.Client")]
+[assembly: System.Reflection.AssemblyTitleAttribute("GameStore.Client")]
+[assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
+
+// Generated by the MSBuild WriteCodeFragment class.
+
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\Service\BaseService.cs =====
+
+using System;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading.Tasks;
+
+namespace GameStore.Client.Service;
+
+public abstract class BaseService
+{
+    protected readonly HttpClient HttpClient;
+    
+    protected BaseService(HttpClient httpClient)
+    {
+        HttpClient = httpClient;
+    }
+
+    protected async Task<T?> GetAsync<T>(string url)
+    {
+        try
+        {
+            var response = await HttpClient.GetAsync(url);
+            if (response.IsSuccessStatusCode)
+            {
+                return await response.Content.ReadFromJsonAsync<T>();
+            }
+            return default;
+        }
+        catch (Exception)
+        {
+            return default;
+        }
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\Service\GameApiService.cs =====
+
+using System;
+using System.Net.Http;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using GameStore.Client.DTOs;
+
+namespace GameStore.Client.Service;
+
+public class GameApiService : BaseService
+{
+    public GameApiService(HttpClient httpClient) : base(httpClient)
+    {
+    }
+    
+    public async Task<IEnumerable<GameDto>> GetGamesAsync(string? search = null)
+    {
+        var url = "Game";
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            url += $"?search={search}";
+        }
+
+        var result = await GetAsync<IEnumerable<GameDto>>(url);
+        return result ??  new List<GameDto>();
+    }
+
+    public async Task<GameDetailsDto?> GetGameAsync(int id)
+    {
+        return await GetAsync<GameDetailsDto>($"Game/{id}");
+    }
+
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\Service\UserApiService.cs =====
+
+using System.Net.Http;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using GameStore.Client.DTOs;
+
+namespace GameStore.Client.Service;
+
+public class UserApiService : BaseService
+{
+    public  UserApiService(HttpClient httpClient) : base(httpClient)
+    {
+    }
+
+    public async Task<IEnumerable<UserDto>> GetUsersAsync(string? search = null)
+    {
+        var url = "User";
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            url += $"?search={search}";
+        }
+        
+        var  result = await GetAsync<IEnumerable<UserDto>>(url);
+        return result;
+    }
+
+    public async Task<UserDto?> GetUserAsync(int id)
+    {
+        return await GetAsync<UserDto>($"User/{id}");
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\ViewModels\ViewModelBase.cs =====
+
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace GameStore.Client.ViewModels;
+
+public abstract class ViewModelBase : ObservableObject
+{
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\ViewModels\PageViewModel\StorePageViewModel.cs =====
+
+using System;
+using System.Collections.ObjectModel;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using GameStore.Client.DTOs;
+using GameStore.Client.Service;
+using Avalonia.Threading;
+
+namespace GameStore.Client.ViewModels.PageViewModel;
+
+public partial class StorePageViewModel : ViewModelBase
+{
+    private readonly GameApiService _gameApiService;
+
+    [ObservableProperty] private ObservableCollection<GameDto> _games = new();
+    [ObservableProperty] private ObservableCollection<GameDetailsDto> _game = new();
+
+
+    public StorePageViewModel(GameApiService gameApiService)
+    {
+        _gameApiService = gameApiService;
+        LoadGamesAsync();
+    }
+
+    private async Task LoadGamesAsync()
+    {
+        try
+        {
+            var result = await _gameApiService.GetGamesAsync();
+            
+            Dispatcher.UIThread.Post(() =>
+            {
+                Games.Clear();
+                foreach (var user in result)
+                {
+                    Games.Add(user);
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки каталога: {ex.Message}");
+        }
+    }
+
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\ViewModels\PageViewModel\UserPageViewModel.cs =====
+
+using System;
+using System.Collections.ObjectModel;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using GameStore.Client.DTOs;
+using GameStore.Client.Service;
+using Avalonia.Threading;
+
+
+namespace GameStore.Client.ViewModels.PageViewModel;
+
+public partial class UserPageViewModel : ViewModelBase
+{
+    private readonly UserApiService _userApiService;
+
+    [ObservableProperty] private ObservableCollection<UserDto> _users = new();
+
+    public UserPageViewModel(UserApiService userApiService)
+    {
+        _userApiService = userApiService;
+        LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        try
+        {
+            var result = await _userApiService.GetUsersAsync();
+            
+            Dispatcher.UIThread.Post(() =>
+            {
+                Users.Clear();
+                foreach (var user in result)
+                {
+                    Users.Add(user);
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки каталога: {ex.Message}");
+        }
+    }
+
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\ViewModels\WindowViewModel\MainWindowViewModel.cs =====
+
+using System;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GameStore.Client.Service;
+using GameStore.Client.ViewModels.PageViewModel;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GameStore.Client.ViewModels.WindowViewModel;
+
+public partial class MainWindowViewModel : ViewModelBase
+{
+
+    private readonly IServiceProvider _serviceProvider;
+    
+    [ObservableProperty]
+    private ViewModelBase? _selectedPageViewModel;
+    
+    public MainWindowViewModel(IServiceProvider serviceProvider)
+    {
+        _serviceProvider = serviceProvider;
+        OpenStorePage();
+    }
+
+    [RelayCommand]
+    private void OpenStorePage()
+    {
+        SelectedPageViewModel = _serviceProvider.GetRequiredService<StorePageViewModel>();
+    }
+
+    [RelayCommand]
+    private void OpenUserPage()
+    {
+        SelectedPageViewModel = _serviceProvider.GetRequiredService<UserPageViewModel>();
+    }
+    
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\Views\Pages\StorePageView.axaml.cs =====
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml;
+
+namespace GameStore.Client.Views.Pages;
+
+public partial class StorePageView : UserControl
+{
+    public StorePageView()
+    {
+        InitializeComponent();
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\Views\Pages\UserPageView.axaml.cs =====
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml;
+
+namespace GameStore.Client.Views.Pages;
+
+public partial class UserPageView : UserControl
+{
+    public UserPageView()
+    {
+        InitializeComponent();
+    }
+}
+
+// ===== FILE: C:\Users\alex\RiderProjects\GameStoreAvalonia\GameStore.Client\Views\Windows\MainWindow.axaml.cs =====
+
+using Avalonia.Controls;
+
+namespace GameStore.Client.Views.Windows;
+
+public partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+    }
+}
