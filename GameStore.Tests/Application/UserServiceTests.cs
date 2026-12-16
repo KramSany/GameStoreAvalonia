@@ -1,4 +1,5 @@
 using FluentAssertions;
+using GameStore.Application.Abstractions;
 using GameStore.Application.Common.Exceptions;
 using GameStore.Application.Services;
 using GameStore.Contracts.Users;
@@ -13,12 +14,13 @@ public class UserServiceTests
     private readonly InMemoryUserRepository _users = new();
     private readonly InMemoryUnitOfWork _unitOfWork = new();
     private readonly FakeClock _clock = new();
+    private readonly IJwtTokenService _jwtTokenService;
 
     // Мало итераций — тесты не должны страдать от криптографии.
     private readonly Pbkdf2PasswordHasher _hasher = new(1_000);
 
-    private UserService CreateService() => new(_users, _unitOfWork, _hasher, _clock);
-
+    private UserService CreateService() => new(_users, _unitOfWork, _hasher, _clock, _jwtTokenService);
+// todo Продолжтьб делать Application слой + тесты(Токены входа)
     [Fact]
     public async Task Register_stores_hash_instead_of_plain_password()
     {
