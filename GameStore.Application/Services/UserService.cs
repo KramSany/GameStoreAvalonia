@@ -17,6 +17,7 @@ public sealed class UserService : IUserService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IClock _clock;
+    private readonly IJwtTokenService _jwtTokenService;
 
     // Хеш-пустышка: проверяем его, когда пользователь не найден,
     // чтобы время ответа не выдавало существование логина.
@@ -26,13 +27,15 @@ public sealed class UserService : IUserService
         IUserRepository users,
         IUnitOfWork unitOfWork,
         IPasswordHasher passwordHasher,
-        IClock clock)
+        IClock clock,
+        IJwtTokenService  jwtTokenService)
     {
         _users = users;
         _unitOfWork = unitOfWork;
         _passwordHasher = passwordHasher;
         _clock = clock;
         _dummyHash = passwordHasher.Hash(Guid.NewGuid().ToString("N"));
+        _jwtTokenService = jwtTokenService;
     }
 
     public async Task<UserDto> RegisterAsync(RegisterUserDto dto, CancellationToken ct = default)

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics;
 
 namespace GameStore.Contracts.Users;
 
@@ -36,6 +37,12 @@ public sealed class LoginUserDto
 public sealed class AuthResultDto
 {
     public int UserId { get; init; }
-
     public string Username { get; init; } = string.Empty;
+    
+    public string Role {  get; init; } = string.Empty;
+    
+    public string Token { get; init; } = string.Empty;
+    
+    public DateTime ExpiresAtUtc { get; init; }
+    
 }

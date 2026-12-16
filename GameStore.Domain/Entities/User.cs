@@ -35,7 +35,7 @@ public class User
 
     public DateTime CreatedAtUtc { get; private set; }
 
-    public static User Register(string username, string passwordHash, DateTime nowUtc, UserRole role = UserRole.Customer)
+    public static User Register(string username, string passwordHash, DateTime nowUtc, UserRole role = UserRole.User)
     {
         if (string.IsNullOrWhiteSpace(passwordHash))
         {
